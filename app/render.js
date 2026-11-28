@@ -1,5 +1,5 @@
 // Rendering: KPI strip, filter controls, deal cards, compare matrix and the how-we-check page.
-import { ALL, categoryCounts, storeCounts, totals, matchupGroups } from './filters.js';
+import { ALL, filterDeals, categoryCounts, storeCounts, totals, matchupGroups } from './filters.js';
 
 // Matchup lookup: normalized product name -> the other rows for the same product.
 const GROUPS = new Map();
@@ -55,8 +55,16 @@ export function renderLastCheck(el) {
 }
 
 export function renderControls(el, state, onChange) {
-  const cats = categoryCounts(ALL);
-  const stores = storeCounts(ALL);
+  // Live counts: every chip group counts the pool left after all OTHER filters apply,
+  // so the numbers visibly shrink as the shopper narrows the search.
+  const poolExcept = (key) => filterDeals(ALL, { ...state, [key]: key === 'verdict' || key === 'category' ? '' : key === 'minDiscount' ? 0 : '' });
+  const cats = categoryCounts(poolExcept('category'));
+  const stores = storeCounts(poolExcept('store'));
+  const vpool = poolExcept('verdict');
+  const vCounts = Object.fromEntries(['NEW LOW', 'STRONG', 'ROUTINE', 'INFLATED']
+    .map((v) => [v, vpool.filter((d) => d.verdict === v).length]));
+  const catTotal = poolExcept('category').length;
+  const vTotal = vpool.length;
   el.innerHTML = `
     <div class="controls">
       <div class="controls-row">
@@ -75,17 +83,16 @@ export function renderControls(el, state, onChange) {
         </select>
       </div>
       <div class="pills" id="cats">
-        <button class="pill ${state.category ? '' : 'on'}" data-cat="">All <small>${ALL.length}</small></button>
+        <button class="pill ${state.category ? '' : 'on'}" data-cat="">All <small>${catTotal}</small></button>
         ${cats.map(([c, n]) => `<button class="pill ${state.category === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)} <small>${n}</small></button>`).join('')}
       </div>
       <div class="pills" id="discs">
         ${[0, 20, 30, 40, 50].map((v) => `<button class="pill ${state.minDiscount === v ? 'on' : ''}" data-disc="${v}">${v ? v + '%+ off' : 'Any %'}</button>`).join('')}
       </div>
       <div class="pills" id="verdicts">
-        ${['', 'NEW LOW', 'STRONG', 'ROUTINE', 'INFLATED'].map((v) => {
-          const n = v ? ALL.filter((d) => d.verdict === v).length : ALL.length;
-          return `<button class="pill ${state.verdict === v ? 'on' : ''}" data-verdict="${v}">${v || 'All'} <small>${n}</small></button>`;
-        }).join('')}
+        <button class="pill ${state.verdict ? '' : 'on'}" data-verdict="">All <small>${vTotal}</small></button>
+        ${['NEW LOW', 'STRONG', 'ROUTINE', 'INFLATED'].map((v) =>
+          `<button class="pill ${state.verdict === v ? 'on' : ''}" data-verdict="${v}">${v} <small>${vCounts[v]}</small></button>`).join('')}
       </div>
       <p class="meta legend-line">NEW LOW = lowest tracked · STRONG = deep, unpadded cut · ROUTINE = typical sale · INFLATED = padded was-price</p>
     </div>`;
@@ -144,8 +151,12 @@ export function renderBanner(el, state, list, onChange) {
   if (state.store) parts.push(`store ${esc(state.store)}`);
   if (state.minDiscount) parts.push(state.minDiscount + '%+ off');
   if (state.verdict) parts.push(`verdict ${esc(state.verdict)}`);
-  if (!parts.length) { el.innerHTML = ''; return; }
-  el.innerHTML = `<span>${list.length} deals match: ${parts.join(' · ')}</span>
+  if (!parts.length) {
+    // Default state: still show the count so the board reads as live data.
+    el.innerHTML = `<span>Showing <b>${list.length}</b> of <b>${ALL.length}</b> deals — sorted by deal quality</span>`;
+    return;
+  }
+  el.innerHTML = `<span><b>${list.length}</b> of <b>${ALL.length}</b> deals match: ${parts.join(' · ')}</span>
     <button class="btn ghost" id="clear">Clear all filters</button>`;
   el.querySelector('#clear').addEventListener('click', () =>
     onChange({ query: '', category: '', store: '', minDiscount: 0, verdict: '' }));
