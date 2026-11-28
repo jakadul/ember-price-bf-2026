@@ -1,6 +1,40 @@
 // Rendering: KPI strip, filter controls, deal cards, compare matrix and the how-we-check page.
 import { ALL, categoryCounts, storeCounts, totals, matchupGroups } from './filters.js';
 
+// Matchup lookup: normalized product name -> the other rows for the same product.
+const GROUPS = new Map();
+for (const g of matchupGroups(ALL)) for (const r of g.rows) GROUPS.set(r.id, { g, r });
+
+// One plain-English sentence per deal, built only from fields already in the data:
+// verdict, discount, prices, and where the same product sits at other tracked stores.
+function evidenceNote(d) {
+  const pct = (Number.isInteger(d.discount) ? d.discount : d.discount.toFixed(1)) + '%';
+  const match = GROUPS.get(d.id);
+  if (match) {
+    const others = match.g.rows.filter((r) => r.store !== d.store);
+    const best = others.reduce((a, b) => (b.price < a.price ? b : a), others[0]);
+    if (d.price < best.price) {
+      const delta = best.price - d.price;
+      return `${d.store}'s $${d.price.toLocaleString('en-US')} beats ${best.store}'s $${best.price.toLocaleString('en-US')} by $${delta.toLocaleString('en-US')} — cheapest we track this product`;
+    }
+    if (d.price === best.price) {
+      return `${d.store} matches ${best.store}'s $${best.price.toLocaleString('en-US')} — the joint-lowest price we track this product (${pct}% off)`;
+    }
+    const delta = d.price - best.price;
+    return `${d.store} charges $${delta.toLocaleString('en-US')} more than ${best.store}'s $${best.price.toLocaleString('en-US')} for the same product at ${pct}% off`;
+  }
+  if (d.verdict === 'NEW LOW') {
+    return `${d.store} has $${d.price.toLocaleString('en-US')} — the lowest price we have tracked for it (${pct}% off the $${d.was.toLocaleString('en-US')} list)`;
+  }
+  if (d.verdict === 'INFLATED') {
+    return `${pct}% off list is a thin markdown — the $${d.was.toLocaleString('en-US')} "was" price does the work, so treat it as routine pricing`;
+  }
+  if (d.verdict === 'ROUTINE') {
+    return `${pct}% off the $${d.was.toLocaleString('en-US')} list at ${d.store} is a real but ordinary Black Friday discount`;
+  }
+  return `${pct}% off the $${d.was.toLocaleString('en-US')} list at ${d.store} — a deep cut for ${d.category.toLowerCase()}`;
+}
+
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => '$' + n.toLocaleString('en-US');
 const pctTxt = (d) => (Number.isInteger(d.discount) ? d.discount + '%' : d.discount.toFixed(1) + '%');
@@ -94,7 +128,7 @@ export function renderCards(el, list) {
       <div class="wide">
         <span class="badge ${BADGE[d.verdict]}">${d.verdict}</span>
         <span class="score">score ${d.score}/100</span>
-        <span class="evidence">${esc(d.evidence)}</span>
+        <span class="evidence">${esc(evidenceNote(d))}</span>
       </div>
       <div class="wide">
         <span class="meta">checked ${esc(d.checked.slice(0, 16).replace('T', ' '))}Z · source: ${esc(d.source)}</span>
