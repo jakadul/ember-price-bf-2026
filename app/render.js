@@ -40,14 +40,15 @@ const money = (n) => '$' + n.toLocaleString('en-US');
 const pctTxt = (d) => (Number.isInteger(d.discount) ? d.discount + '%' : d.discount.toFixed(1) + '%');
 
 export function renderKpis(el, list) {
-  const t = totals(list);
   const all = totals(ALL);
+  const matchups = matchupGroups(ALL).length;
+  const stores = new Set(ALL.map((d) => d.store)).size;
   el.innerHTML = `
-    <div class="kpi"><b>${all.count}</b><span>deals tracked</span></div>
+    <div class="kpi"><b>${all.count}</b><span>deals, every one re-checked</span></div>
     <div class="kpi"><b>${money(all.savings)}</b><span>total possible savings</span></div>
     <div class="kpi"><b>${all.lows}</b><span>new lows found</span></div>
-    <div class="kpi"><b>${all.inflated}</b><span>inflated sales flagged</span></div>
-    <div class="kpi"><b>${new Set(ALL.map((d) => d.store)).size}</b><span>stores covered</span></div>`;
+    <div class="kpi"><b>${all.inflated}</b><span>padded “was” prices caught</span></div>
+    <div class="kpi"><b>${matchups}</b><span>products compared across ${stores} stores</span></div>`;
 }
 
 export function renderLastCheck(el) {

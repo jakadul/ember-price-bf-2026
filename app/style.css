@@ -27,6 +27,8 @@ a:hover { text-decoration: underline; }
 .topbar { padding: 18px 20px 12px; background: #211b16; color: #f6f1e7; border-bottom: 3px solid var(--ember); }
 .topbar .brand, .topbar .brand:hover { color: #f6f1e7; }
 .topbar .tag { color: #cfc3ae; border-color: #4a4034; }
+.promise { margin: 10px 0 0; color: #d8cdb9; font-size: 13.5px; }
+.promise em { color: #f2b79f; font-style: normal; font-weight: 700; }
 .topbar .kpi { background: #2d251e; border-color: #4a4034; }
 .topbar .kpi b { color: #f0a08a; }
 .topbar .kpi span { color: #b3a68f; }
