@@ -5,7 +5,7 @@ import {
   renderBanner, renderCompare, renderHow,
 } from './render.js';
 
-const state = { query: '', category: '', store: '', minDiscount: 0, sort: 'verdict', tab: 'deals' };
+const state = { query: '', category: '', store: '', minDiscount: 0, verdict: '', sort: 'verdict', tab: 'deals' };
 
 const app = document.getElementById('app');
 

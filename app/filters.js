@@ -33,12 +33,29 @@ export function filterDeals(list, f) {
 
 // Verdict order first (NEW LOW → STRONG → ROUTINE → INFLATED), then score, then biggest saving.
 const VERDICT_RANK = { 'NEW LOW': 0, STRONG: 1, ROUTINE: 2, INFLATED: 3 };
+// 'mix' sort: one of every verdict in the first few rows (NEW LOW, INFLATED, ROUTINE, STRONG), then biggest % off.
+// INFLATED and ROUTINE rank second and third so the cover shows flagged deals too — honest board, all signal types visible.
+const MIX_RANK = { 'NEW LOW': 0, INFLATED: 1, ROUTINE: 2, STRONG: 3 };
+const MIX_TOP = 16; // how many verdict-grouped rows before falling back to biggest % off
 export function sortDeals(list, mode) {
   const c = [...list];
   if (mode === 'save') c.sort((a, b) => (b.was - b.price) - (a.was - a.price));
   else if (mode === 'discount') c.sort((a, b) => b.discount - a.discount);
   else if (mode === 'price-asc') c.sort((a, b) => a.price - b.price);
   else if (mode === 'price-desc') c.sort((a, b) => b.price - a.price);
+  else if (mode === 'mix') {
+    // First MIX_TOP rows: spread across all four verdicts (NEW LOW, then INFLATED, ROUTINE, STRONG)
+    // so the flagged deals are visible up top. Rest: biggest % off.
+    const head = [];
+    for (const v of ['NEW LOW', 'INFLATED', 'ROUTINE', 'STRONG']) {
+      head.push(...c.filter((d) => d.verdict === v)
+        .sort((a, b) => (b.discount - a.discount) || (b.score - a.score))
+        .slice(0, Math.ceil(MIX_TOP / 4)));
+    }
+    const chosen = new Set(head);
+    const rest = c.filter((d) => !chosen.has(d)).sort((a, b) => (b.discount - a.discount) || (b.score - a.score));
+    return [...head, ...rest];
+  }
   else {
     c.sort((a, b) =>
       (VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict]) ||

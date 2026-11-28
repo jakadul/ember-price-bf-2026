@@ -128,3 +128,5 @@ select {
   .kpi { min-width: 84px; padding: 6px 10px; }
   .kpi b { font-size: 16px; }
 }
+.legend-line { margin: 8px 0 0; }
+.matrix .meta { font-size: 11px; color: #8b93a7; }

@@ -35,6 +35,7 @@ export function renderControls(el, state, onChange) {
           <option value="verdict" ${state.sort === 'verdict' ? 'selected' : ''}>Sort: best verdict first</option>
           <option value="save" ${state.sort === 'save' ? 'selected' : ''}>Sort: biggest $ saving</option>
           <option value="discount" ${state.sort === 'discount' ? 'selected' : ''}>Sort: biggest % off</option>
+          <option value="mix" ${state.sort === 'mix' ? 'selected' : ''}>Sort: one of every verdict</option>
           <option value="price-asc" ${state.sort === 'price-asc' ? 'selected' : ''}>Sort: price low → high</option>
           <option value="price-desc" ${state.sort === 'price-desc' ? 'selected' : ''}>Sort: price high → low</option>
         </select>
@@ -46,6 +47,13 @@ export function renderControls(el, state, onChange) {
       <div class="pills" id="discs">
         ${[0, 20, 30, 40, 50].map((v) => `<button class="pill ${state.minDiscount === v ? 'on' : ''}" data-disc="${v}">${v ? v + '%+ off' : 'Any %'}</button>`).join('')}
       </div>
+      <div class="pills" id="verdicts">
+        ${['', 'NEW LOW', 'STRONG', 'ROUTINE', 'INFLATED'].map((v) => {
+          const n = v ? ALL.filter((d) => d.verdict === v).length : ALL.length;
+          return `<button class="pill ${state.verdict === v ? 'on' : ''}" data-verdict="${v}">${v || 'All'} <small>${n}</small></button>`;
+        }).join('')}
+      </div>
+      <p class="meta legend-line">NEW LOW = lowest tracked · STRONG = deep, unpadded cut · ROUTINE = typical sale · INFLATED = padded was-price</p>
     </div>`;
   el.querySelector('#q').addEventListener('input', (e) => onChange({ query: e.target.value }));
   el.querySelector('#store').addEventListener('change', (e) => onChange({ store: e.target.value }));
@@ -57,6 +65,10 @@ export function renderControls(el, state, onChange) {
   el.querySelector('#discs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-disc]');
     if (b) onChange({ minDiscount: Number(b.dataset.disc) });
+  });
+  el.querySelector('#verdicts').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-verdict]');
+    if (b) onChange({ verdict: b.dataset.verdict });
   });
 }
 
@@ -97,11 +109,12 @@ export function renderBanner(el, state, list, onChange) {
   if (state.category) parts.push(`category ${esc(state.category)}`);
   if (state.store) parts.push(`store ${esc(state.store)}`);
   if (state.minDiscount) parts.push(state.minDiscount + '%+ off');
+  if (state.verdict) parts.push(`verdict ${esc(state.verdict)}`);
   if (!parts.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<span>${list.length} deals match: ${parts.join(' · ')}</span>
     <button class="btn ghost" id="clear">Clear all filters</button>`;
   el.querySelector('#clear').addEventListener('click', () =>
-    onChange({ query: '', category: '', store: '', minDiscount: 0 }));
+    onChange({ query: '', category: '', store: '', minDiscount: 0, verdict: '' }));
 }
 
 export function renderCompare(el, list) {
@@ -117,7 +130,7 @@ export function renderCompare(el, list) {
     ${groups.map((g) => `
       <tr>
         <td><b>${esc(g.name)}</b></td>
-        <td>${g.rows.map((r) => `<span class="${r.price === g.best ? 'best' : ''}">${esc(r.store)} ${money(r.price)}</span>`).join(' <span class="delta">vs</span> ')}</td>
+        <td>${g.rows.map((r) => `<span class="${r.price === g.best ? 'best' : ''}">${esc(r.store)} ${money(r.price)}${r.price === g.best ? ' ← best' : ''}</span>`).join(' <span class="delta">vs</span> ')}<br><span class="meta">checked ${esc(g.rows[0].checked.slice(0, 16).replace('T', ' '))}Z · ${esc(g.rows[0].source.split(',')[0])}</span></td>
         <td class="best">${money(g.best)}</td>
         <td class="delta">${g.delta ? money(g.delta) + ' spread' : 'all match'}</td>
       </tr>`).join('')}
