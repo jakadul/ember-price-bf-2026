@@ -31,7 +31,7 @@ export function filterDeals(list, f) {
   });
 }
 
-// Verdict order first, then score, then biggest saving.
+// Verdict order first (NEW LOW → STRONG → ROUTINE → INFLATED), then score, then biggest saving.
 const VERDICT_RANK = { 'NEW LOW': 0, STRONG: 1, ROUTINE: 2, INFLATED: 3 };
 export function sortDeals(list, mode) {
   const c = [...list];
@@ -39,7 +39,12 @@ export function sortDeals(list, mode) {
   else if (mode === 'discount') c.sort((a, b) => b.discount - a.discount);
   else if (mode === 'price-asc') c.sort((a, b) => a.price - b.price);
   else if (mode === 'price-desc') c.sort((a, b) => b.price - a.price);
-  else c.sort((a, b) => (VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict]) || b.score - a.score);
+  else {
+    c.sort((a, b) =>
+      (VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict]) ||
+      (b.score - a.score) ||
+      ((b.was - b.price) - (a.was - a.price)));
+  }
   return c;
 }
 
